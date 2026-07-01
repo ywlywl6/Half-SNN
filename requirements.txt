@@ -1,0 +1,9 @@
+torch
+torchvision
+numpy
+pyyaml
+munch
+scikit-learn
+tensorboard
+huggingface_hub
+safetensors
