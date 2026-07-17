@@ -16,3 +16,4 @@ pretrained checkpoints, reconstruction checkpoints will be released after the ma
 
 The main experiments use ImageNet-1K.
 
+The QAT training recipe is available in [experimental_settings.md](experimental_settings.md).
