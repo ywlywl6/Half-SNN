@@ -26,7 +26,8 @@ class BaseQuantBlock(nn.Module):
         self.use_weight_quant = weight_quant
         self.use_act_quant = act_quant
         for m in self.modules():
-            if isinstance(m, QuantModule):
+            # MS entry activations are nested BaseQuantBlocks with their own state.
+            if m is not self and isinstance(m, (QuantModule, BaseQuantBlock)):
                 m.set_quant_state(weight_quant, act_quant)
 
 

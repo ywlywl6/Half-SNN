@@ -8,9 +8,9 @@ from main_imagenet import validate_model
 from snn import build_imagenet_resnet_fast_snn, build_qann_from_reconstruction_checkpoint
 
 
-if __name__ == "__main__":
+def build_arg_parser():
     parser = argparse.ArgumentParser(
-        description="Evaluate ImageNet ResNet/ResNetMS Fast-SNN converted from reconstruction checkpoint",
+        description="Evaluate ImageNet temporal SNN for ResNetMS/RegNetX-MS from reconstruction checkpoint",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
@@ -30,14 +30,14 @@ if __name__ == "__main__":
         type=str,
         default="post_pool_encode",
         choices=["post_pool_encode", "input_repeat"],
-        help="stem/input encoding conversion mode",
+        help="stem/input encoding; temporal mode computes the static stem once and repeats its per-step contribution",
     )
     parser.add_argument(
         "--maxpool_mode",
         type=str,
         default="sum_pool_reencode",
         choices=["sum_pool_reencode", "temporal_pool"],
-        help="maxpool handling for stem_mode=input_repeat",
+        help="maxpool handling for scaled mode with stem_mode=input_repeat; unused in temporal mode",
     )
     parser.add_argument("--disable_8bit_head_stem", action="store_true", help="override checkpoint head/stem 8-bit")
     parser.add_argument(
@@ -53,11 +53,15 @@ if __name__ == "__main__":
     parser.add_argument(
         "--conversion_mode",
         type=str,
-        default="scaled",
-        choices=["threshold", "scaled"],
-        help="scaled follows the validated PD-Quant delta-scaled SNN theory with signed IF; threshold follows Fast-SNN open-source clip_max thresholds",
+        default="temporal",
+        choices=["temporal", "threshold", "scaled"],
+        help="temporal preserves time across MS residual blocks; scaled and threshold select the earlier conversion implementations",
     )
-    args = parser.parse_args()
+    return parser
+
+
+if __name__ == "__main__":
+    args = build_arg_parser().parse_args()
 
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     _, test_loader, _ = build_imagenet_data(

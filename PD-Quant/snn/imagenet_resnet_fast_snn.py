@@ -24,7 +24,9 @@ from .recon_checkpoint import infer_default_activation_levels
 
 
 def normalize_conversion_mode(conversion_mode: str) -> str:
-    mode = (conversion_mode or "threshold").strip().lower()
+    mode = (conversion_mode or "temporal").strip().lower()
+    if mode == "temporal":
+        return "temporal"
     if mode in ("threshold", "fast_snn", "fast-snn"):
         return "threshold"
     if mode in ("scaled", "scale", "pdq"):
@@ -859,7 +861,7 @@ def build_imagenet_resnet_fast_snn(
     stem_mode: str = "post_pool_encode",
     maxpool_mode: str = "sum_pool_reencode",
     signed: bool = True,
-    conversion_mode: str = "threshold",
+    conversion_mode: str = "temporal",
 ) -> nn.Module:
     grouped_points = [point["name"] for point in meta["points"] if point.get("group_count")]
     if grouped_points:
@@ -888,6 +890,21 @@ def build_imagenet_resnet_fast_snn(
     if hasattr(model, "model"):
         model = model.model
     conversion_mode = normalize_conversion_mode(conversion_mode)
+    if conversion_mode == "temporal":
+        from .imagenet_resnet_temporal_snn import TemporalMSNet
+
+        normalize_stem_mode(stem_mode)
+        if levels != {T + 1}:
+            raise ValueError("temporal conversion requires T = n_levels - 1 at every activation point")
+        if any(torch.as_tensor(point.get("zero_point", 0)).ne(0).any() for point in meta["points"]):
+            raise ValueError("temporal conversion requires zero activation zero-points")
+        is_resnet_ms = (
+            isinstance(getattr(model, "conv1", None), QuantModule)
+            and hasattr(model, "final_act") and hasattr(model, "maxpool")
+        )
+        if not (_is_regnet_ms_quant_model(model) or is_resnet_ms):
+            raise NotImplementedError("temporal conversion currently supports ResNetMS and RegNetX-MS QuantModels")
+        return TemporalMSNet(model, scales, T, signed=signed)
     if conversion_mode == "threshold":
         if _is_regnet_ms_quant_model(model):
             if normalize_stem_mode(stem_mode) != "post_pool_encode":
